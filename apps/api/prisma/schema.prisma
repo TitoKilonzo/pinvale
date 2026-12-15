@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  createdAt DateTime @default(now())
+  tasks Task[]
+  notes Note[]
+  projects Project[]
+  focusSessions FocusSession[]
+}
+model Project {
+  id String @id @default(cuid())
+  userId String
+  name String
+  color String @default("#E9A15B")
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+  notes Note[]
+  @@index([userId, createdAt])
+}
+model Task {
+  id String @id @default(cuid())
+  userId String
+  projectId String?
+  title String
+  description String? @db.Text
+  dueAt DateTime
+  startAt DateTime?
+  priority String @default("medium")
+  category String @default("Personal")
+  completed Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@index([userId, dueAt])
+  @@index([userId, completed, dueAt])
+  @@index([projectId])
+}
+model Note {
+  id String @id @default(cuid())
+  userId String
+  projectId String?
+  title String
+  body String? @db.Text
+  color String @default("#F5DF8B")
+  pinned Boolean @default(false)
+  completed Boolean @default(false)
+  dueAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  @@index([userId, pinned, updatedAt])
+  @@index([projectId])
+}
+model FocusSession {
+  id String @id @default(cuid())
+  userId String
+  durationSeconds Int
+  completed Boolean @default(false)
+  label String @default("Focus session")
+  startedAt DateTime @default(now())
+  endedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, startedAt])
+}
