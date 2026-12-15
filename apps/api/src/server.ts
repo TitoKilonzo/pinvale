@@ -15,7 +15,28 @@ const secret = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' 
 if (process.env.NODE_ENV === 'production' && secret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters in production');
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors({origin: (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(s=>s.trim()), credentials: false}));
+// CORS must run before routes, rate limiting, and request handlers so that
+// browser OPTIONS preflight requests receive the same policy as API requests.
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((value) => value.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+const corsOptions: cors.CorsOptions = {
+  origin(origin, callback) {
+    // Requests without an Origin header (health checks, server-to-server) are allowed.
+    if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ''))) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS origin not allowed: ${origin}`));
+  },
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
+  credentials: false,
+  maxAge: 86400,
+};
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json({limit:'100kb'}));
 app.use('/api', rateLimit({windowMs: 15*60*1000, limit: 300, standardHeaders: 'draft-7', legacyHeaders:false}));
 app.use('/api/auth', rateLimit({windowMs:15*60*1000, limit:20, standardHeaders:'draft-7', legacyHeaders:false}));
